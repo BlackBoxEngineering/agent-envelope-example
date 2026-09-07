@@ -115,6 +115,11 @@ npm run hosted:overreach
 npm run hosted:prompt:escalation
 ```
 
+`npm run manufacturing:legitimacy` is the offline legitimacy-boundary demo. It shows an old
+signed command remaining cryptographically valid after reality changes, RobotBot refusing to act,
+Robot-only evidence being rejected, and independent evidence plus governance creating the fresh
+legitimacy basis for the corrected command.
+
 Run every completing scenario:
 
 ```bash

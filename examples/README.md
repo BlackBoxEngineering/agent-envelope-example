@@ -13,7 +13,7 @@ The root still holds runtime handoff files such as `.env.local`, `mint-delegate.
 | `03-vault-delegate` | `npm run vault:delegate` | Local vault head issues a bounded bot delegate |
 | `04-portal-hosted-bot` | `npm run portal:setup`, `npm run bot`, `npm run verifier`, `npm run demo` | Portal-governed mint and verify path |
 | `05-legitimacy` | `npm run legitimacy` | Hosted legitimacy state lookup and delegate scope check |
-| `06-manufacturing-legitimacy` | `npm run manufacturing:legitimacy` | Reality mismatch changes legitimacy without breaking signatures |
+| `06-manufacturing-legitimacy` | `npm run manufacturing:legitimacy` | Reality mismatch changes legitimacy; independent evidence prevents executor self-authorization |
 | `07-llm-drift` | `npm run llm:drift`, `npm run llm:drift:portal` | LLM tool intent constrained by delegated authority |
 | `08-multi-agent` | `npm run multi:agent` | Three local bots with separated authorities |
 | `09-hosted-multi-flow` | `npm run hosted:multi` | Hosted mint, delegated record publication, and hosted verify |

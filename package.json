@@ -31,7 +31,7 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1106.0",
     "agent-envelope-mcp": "^1.1.0",
-    "agent-envelope-sdk": "latest"
+    "agent-envelope-sdk": "^1.4.5"
   },
   "engines": {
     "node": ">=18"
