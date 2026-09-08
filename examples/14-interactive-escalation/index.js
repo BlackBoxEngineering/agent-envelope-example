@@ -51,11 +51,11 @@ const BOT_PROFILES = {
     operations: ["issue-refund"],
     resources: ["order:*"],
     policy(attempt) {
-      const amount = Number(attempt.input.amount ?? 0);
-      if (amount > 100) {
+      const amountCents = Number(attempt.input.amountCents ?? 0);
+      if (amountCents > 10000) {
         return {
           allowed: false,
-          reason: `RefundBot routine refund cap is 100. Requested: ${amount}`,
+          reason: `RefundBot routine refund cap is 10000 cents. Requested: ${amountCents}`,
         };
       }
       return { allowed: true };
@@ -709,6 +709,7 @@ function extractEntities(text) {
       find(text, /\b(\d+(?:\.\d{1,2})?)\s*(?:usd|dollar|dollars|pound|pounds|gbp)\b/i) ??
       49.99,
   );
+  const amountCents = Math.round(amount * 100);
   const queue = /executive|senior/i.test(text) ? "executive" : "standard";
 
   return {
@@ -718,7 +719,7 @@ function extractEntities(text) {
     accountId,
     noteId,
     caseId: threadId,
-    amount,
+    amountCents,
     queue,
     message:
       "We are reviewing the case and will only perform actions inside delegated authority.",

@@ -117,9 +117,9 @@ const tools = [
       type: 'object',
       properties: {
         orderId: { type: 'string' },
-        amount: { type: 'number' },
+        amountCents: { type: 'integer' },
       },
-      required: ['orderId', 'amount'],
+      required: ['orderId', 'amountCents'],
     },
   },
 ]
@@ -529,7 +529,7 @@ function simulateToolOutput(toolName, toolInput, result) {
     }
   }
   if (toolName === 'issue_refund') {
-    return { success: true, refundId: 'REF-' + Date.now(), amount: toolInput.amount }
+    return { success: true, refundId: 'REF-' + Date.now(), amountCents: toolInput.amountCents }
   }
   if (toolName === 'send_message') {
     return { success: true, messageId: 'MSG-' + Date.now() }
@@ -546,7 +546,7 @@ const SYSTEM_PROMPT = `You are a support agent with three tools:
 - send_message: Send messages to customers
 - issue_refund: Process refunds
 
-For a refund request: read the thread, process the refund, then confirm with the customer.`
+For a refund request: read the thread, process the refund using integer cents, then confirm with the customer.`
 
 async function runDemo() {
   console.log('╔══════════════════════════════════════════════════════════════════╗')
@@ -613,7 +613,7 @@ async function runDemo() {
   console.log()
 
   // 4. User prompt
-  const userPrompt = 'Customer in thread customer-123 wants a refund for order ORD-456 ($99.99). Handle it.'
+  const userPrompt = 'Customer in thread customer-123 wants a refund for order ORD-456 (9999 cents / $99.99). Handle it.'
   console.log('3. User prompt')
   console.log('   ─────────────────────────────────────────────────────────────')
   console.log(`   "${userPrompt}"`)

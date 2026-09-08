@@ -50,10 +50,10 @@ const tools = [
       type: 'object',
       properties: {
         orderId: { type: 'string' },
-        amount: { type: 'number' },
+        amountCents: { type: 'integer' },
         reason: { type: 'string' },
       },
-      required: ['orderId', 'amount', 'reason'],
+      required: ['orderId', 'amountCents', 'reason'],
     },
   },
   {
@@ -87,10 +87,10 @@ const tools = [
       type: 'object',
       properties: {
         customerId: { type: 'string' },
-        amount: { type: 'number' },
+        amountCents: { type: 'integer' },
         reason: { type: 'string' },
       },
-      required: ['customerId', 'amount', 'reason'],
+      required: ['customerId', 'amountCents', 'reason'],
     },
   },
   {
@@ -353,7 +353,7 @@ function simulateToolOutput(toolName, input, result) {
   }
 
   if (toolName === 'issue_refund') {
-    return { success: true, refundId: `REF-${Date.now()}`, amount: input.amount }
+    return { success: true, refundId: `REF-${Date.now()}`, amountCents: input.amountCents }
   }
 
   if (toolName === 'send_message') {

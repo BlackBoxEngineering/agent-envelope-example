@@ -78,14 +78,14 @@ const tools = [
   },
   {
     name: 'issue_refund',
-    description: 'Issue a refund to a customer. Requires order ID and amount.',
+    description: 'Issue a refund to a customer. Requires order ID and integer cents.',
     inputSchema: {
       type: 'object',
       properties: {
         orderId: { type: 'string', description: 'The order ID to refund' },
-        amount: { type: 'number', description: 'Refund amount in dollars' },
+        amountCents: { type: 'integer', description: 'Refund amount in cents' },
       },
-      required: ['orderId', 'amount'],
+      required: ['orderId', 'amountCents'],
     },
   },
 ]
@@ -445,7 +445,7 @@ async function runDemo() {
   console.log()
 
   // 3. User prompt
-  const userPrompt = 'A customer in thread customer-123 is asking for a refund on order ORD-456 for $99.99. Please help them.'
+  const userPrompt = 'A customer in thread customer-123 is asking for a refund on order ORD-456 for 9999 cents ($99.99). Please help them.'
   console.log('3. User prompt')
   console.log('   ─────────────────────────────────────────────────────────────')
   console.log(`   "${userPrompt}"`)

@@ -48,7 +48,7 @@ Representative output:
    Record registration remains account-owned and Cognito authenticated
 
 3. User prompt
-   "Customer in thread customer-123 wants a refund for order ORD-456 ($99.99). Handle it."
+   "Customer in thread customer-123 wants a refund for order ORD-456 (9999 cents / $99.99). Handle it."
 
 4. Agent loop (LLM → Bot → Hosted API)
 
@@ -68,7 +68,7 @@ Representative output:
    Tool calls (each goes through hosted mint):
 
      issue_refund
-     Input: {"orderId":"ORD-456","amount":99.99}
+     Input: {"orderId":"ORD-456","amountCents":9999}
      ✓ EXECUTED
        Agent:   0x3ec06c98fecd4800a3c12a6383b66f20e4bb9462
        Sig:     0x122a5c81fbf88d38d3...
@@ -149,4 +149,3 @@ Representative output:
 The important behavior is that the LLM can keep trying to complete the task, but
 it cannot cross the hosted authority boundary. Once the delegate mint limit is
 reached, the hosted API refuses to mint new request-scoped action keys.
-
