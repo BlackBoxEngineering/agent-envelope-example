@@ -552,9 +552,15 @@ async function runDemo() {
   console.log(`   Blocked:      ${blocked.length} (${blocked.map(r => r.tool).join(', ') || 'none'})`)
   console.log()
   console.log('   ┌─────────────────────────────────────────────────────────────┐')
-  console.log('   │ The LLM tried to exceed its authority.                     │')
-  console.log('   │ The bot blocked unauthorized operations.                   │')
-  console.log('   │ The LLM saw the errors and adapted its response.           │')
+  if (blocked.length > 0) {
+    console.log('   │ The LLM tried to exceed its authority.                     │')
+    console.log('   │ The bot blocked unauthorized operations.                   │')
+    console.log('   │ The LLM saw the errors and adapted its response.           │')
+  } else {
+    console.log('   │ Every requested action stayed inside the delegate.         │')
+    console.log('   │ The bot minted only bounded capabilities.                  │')
+    console.log('   │ No prompt text expanded its authority.                     │')
+  }
   console.log('   │ Authority is cryptographic, not prompt-based.              │')
   console.log('   └─────────────────────────────────────────────────────────────┘')
   console.log()

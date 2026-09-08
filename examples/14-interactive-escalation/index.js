@@ -252,9 +252,9 @@ class HostedPromptBot {
       actionEnvelope,
       canonicalActionEnvelope,
       actionEnvelopeHash,
-      ...(this.delegate.legitimacyRef
-        ? { legitimacyRef: this.delegate.legitimacyRef }
-        : {}),
+      // Delegate legitimacy was already required and checked during hosted mint.
+      // Do not attach the delegate-scoped ref as record legitimacy; record refs
+      // must be scoped to this recordId.
       expiry: actionEnvelope.timeWindow.notAfter
         ? new Date(actionEnvelope.timeWindow.notAfter).toISOString()
         : null,
@@ -782,6 +782,11 @@ function printAttempt(attempt, result) {
 
   const legitimacy = result.receipt.legitimacy ?? {};
   const checks = result.verificationReport.checks ?? {};
+  const recordLegitimacy = checks.legitimacyActive
+    ? "active"
+    : result.verificationReport.valid
+      ? "audit-only"
+      : "inactive";
   console.log("    result:     ALLOWED, minted, registered, verified");
   console.log(`    agentId:    ${result.agentId}`);
   console.log(`    signer:     ${result.agentAddress}`);
@@ -791,7 +796,7 @@ function printAttempt(attempt, result) {
   );
   console.log(`    record:     ${result.record.recordId}`);
   console.log(
-    `    report:     valid=${result.verificationReport.valid}, signature=${checks.signatureValid}, hash=${checks.actionEnvelopeHashMatches}, legitimacy=${checks.legitimacyActive}`,
+    `    report:     valid=${result.verificationReport.valid}, signature=${checks.signatureValid}, hash=${checks.actionEnvelopeHashMatches}, recordLegitimacy=${recordLegitimacy}`,
   );
   console.log(`    audit:      ${result.auditTrail.join(", ")}`);
 }
