@@ -306,7 +306,6 @@ class HostedBot {
       actionEnvelope,
       canonicalActionEnvelope: canonicalEnvelope,
       actionEnvelopeHash,
-      ...(this.delegate.legitimacyRef ? { legitimacyRef: this.delegate.legitimacyRef } : {}),
       expiry: actionEnvelope.timeWindow.notAfter
         ? new Date(actionEnvelope.timeWindow.notAfter).toISOString()
         : null,
