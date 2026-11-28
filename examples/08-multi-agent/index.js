@@ -418,4 +418,4 @@ async function runDemo() {
   console.log()
 }
 
-runDemo().catch(console.error)
+await runDemo()

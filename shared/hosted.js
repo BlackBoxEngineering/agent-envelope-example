@@ -15,6 +15,16 @@
 export const HOSTED_API_BASE =
   "https://jemdjwteae.execute-api.us-east-1.amazonaws.com/v1";
 
+export async function readHostedJson(response) {
+  const body = await response.json();
+  if (typeof body?.statusCode !== "number" || typeof body.body !== "string") return body;
+  const result = JSON.parse(body.body);
+  if (body.statusCode < 200 || body.statusCode >= 300) {
+    throw new Error(result?.error ?? result?.message ?? `Hosted request failed with status ${body.statusCode}`);
+  }
+  return result;
+}
+
 export async function getAgentRecord(apiKey, agentId) {
   if (typeof agentId !== "string" || !/^[a-zA-Z0-9_:-]{1,128}$/.test(agentId))
     throw new Error("agentId is invalid");
@@ -92,17 +102,25 @@ export async function mint(apiKey, delegate, request) {
     headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
     body: JSON.stringify({ delegate, request }),
   });
-  return response.json();
+  const receipt = await response.json();
+  if (!response.ok) {
+    return { valid: false, error: receipt?.error ?? receipt?.message ?? `mint failed with status ${response.status}` };
+  }
+  if (receipt?.valid === true && (receipt.requestId !== request.requestId || receipt.delegateId !== delegate.delegateId)) {
+    return { valid: false, error: "Hosted mint receipt does not match the request and delegate" };
+  }
+  return receipt;
 }
 
-export async function verifyAction(apiKey, { agentId, actionIndex, payload, signature, expectedActionEnvelopeHash }) {
+export async function verifyAction(apiKey, { recordId, agentId, actionIndex, payload, signature, expectedActionEnvelopeHash }) {
   const response = await fetch(`${HOSTED_API_BASE}/sovereign/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
-    body: JSON.stringify({ agentId, actionIndex, payload, signature, expectedActionEnvelopeHash }),
+    body: JSON.stringify({ recordId, agentId, actionIndex, payload, signature, expectedActionEnvelopeHash }),
   });
-  const report = await response.json();
-  if (report?.type === "agentenvelope.sovereignVerificationReport")
-    report.type = "agentenvelope.verificationReport";
+  const report = await readHostedJson(response);
+  if (!response.ok) throw new Error(report?.error ?? report?.message ?? `Verification failed with status ${response.status}`);
+  if (report?.type === "agentenvelope.sovereignVerificationReport" && !report.attestation)
+    return { ...report, type: "agentenvelope.verificationReport" };
   return report;
 }

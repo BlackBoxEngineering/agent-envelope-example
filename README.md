@@ -49,6 +49,8 @@ These are intentionally ignored by git.
 
 ## Setup
 
+Use Node.js 20 or newer.
+
 ```bash
 npm install
 cp .env.example .env.local
@@ -73,6 +75,19 @@ Hosted examples require portal values in `.env.local`:
 | `AE_DELEGATE_ID` | Active delegate id from the web app |
 | `AE_MINT_MATERIAL` | One-time mint material from delegate issue |
 | `AE_LEGITIMACY_ID` | Hosted legitimacy id attached to the active delegate |
+
+### Refreshing hosted examples for SDK 1.4.8
+
+Reuse the existing `customer-support / support-ops` domain (kind `agent`). If hosted lookup returns `delegate not found` or the SDK rejects an old handoff with `delegateId is invalid`, issue a fresh delegate in **Agents**. The following two delegates cover the support and audit examples with the shared bot configuration.
+
+| Delegate | Allowed operations | Allowed resources | Handoff |
+|---|---|---|---|
+| Support | `read-thread`, `send-message`, `issue-refund` | `thread:*`, `order:*` | `mint-delegate.json` |
+| Audit | `append-audit-note` | `case:*` | `mint-delegate-audit.json` |
+
+The walkthrough uses 50 mints, one use per action, indices 0–100 and an expiry about a week ahead. Enable **Create legitimacy state** and confirm it is allowed. Download each new handoff with its domain summary. Update the matching delegate ID, mint material and legitimacy ID in `.env.local`, using `AE_` for support and `AE_AUDIT_` for audit. Keep the existing bot keys. For an address-restricted delegate, select the public address of its configured bot.
+
+Run `npm run legitimacy` to check the new support state, then `npm run demo` to mint, register and verify one action. The latter needs the vault's user ID in `AE_OWNER_USER_ID`. Hosted demos consume the configured mint budget.
 
 For `npm run hosted:prompt:escalation`, the example can reconstruct the default support domain
 from `AE_DOMAIN_NAMESPACE=customer-support`, `AE_DOMAIN_ID=support-ops`, and

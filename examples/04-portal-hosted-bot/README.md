@@ -22,7 +22,7 @@ npm run demo
 
 ## Expected Result
 
-The bot receives a valid hosted mint receipt, signs locally without sending signing material to the API, and the verifier can look up the corresponding hosted public action record.
+`npm run bot` obtains a hosted mint receipt and, when mint material is configured, signs and verifies locally. `npm run demo` also registers the public record and submits the signed action to hosted verification using the returned record ID. `npm run verifier` is a separate lookup for a previously registered record or a saved signed payload.
 
 ## Portal Credential Walkthrough
 
@@ -67,6 +67,8 @@ Use this path to fill `.env.local` for the hosted examples.
 4. Copy the issued values.
 
    From the issued delegate panel:
+
+   Export the handoff, including its `domainSummary`, as `mint-delegate.json` at the repository root for `npm run demo` and `npm run hosted:multi`.
 
    ```bash
    AE_DELEGATE_ID=ae-delegate-...

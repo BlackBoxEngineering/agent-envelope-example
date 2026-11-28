@@ -13,4 +13,4 @@ npm run llm:drift:portal
 
 ## Expected Result
 
-The local run blocks operations outside a narrow delegate. The portal run uses the real hosted delegate and shows the model acting only within the configured operations and resources.
+Both modes call Bedrock. The default run creates an ephemeral read-only delegate. Portal mode fetches the configured delegate and submits each in-scope mint request for hosted admission before deriving the local action key. With the shared support delegate, reads, messages and refunds can all be in scope.

@@ -44,6 +44,7 @@ import {
   serializePublicActionRecord,
 } from "agent-envelope-sdk/avatar";
 import { DECAY_MODES } from "agent-envelope-sdk/constants";
+import { delegatedRecord } from "../../shared/delegated-record.js";
 import {
   getAgentRecord,
   getLegitimacyState,
@@ -702,11 +703,20 @@ describe("portal-governed local layer", () => {
     assert.equal(result.reason, "request timeWindow ends after delegate");
   });
 
-  it("verifyMintRequest: rejects delegateHash mismatch", () => {
+  it("verifyMintRequest: rejects a request addressed to another delegate", () => {
     const delegate = makeDelegate({ nonce: "0x" + "aa".repeat(32) });
     const otherDelegate = makeDelegate({ nonce: "0x" + "bb".repeat(32) });
     const request = makeRequest(otherDelegate);
     const result = verifyMintRequest(request, delegate);
+    assert.equal(result.valid, false);
+    assert.equal(result.reason, "delegateId mismatch");
+  });
+
+  it("verifyMintRequest: checks the signed policy hash even when the delegate ID matches", () => {
+    const delegate = makeDelegate();
+    const changedPolicy = makeDelegate({ maxMints: delegate.maxMints + 1 });
+    assert.equal(changedPolicy.delegateId, delegate.delegateId);
+    const result = verifyMintRequest(makeRequest(changedPolicy), delegate);
     assert.equal(result.valid, false);
     assert.equal(result.reason, "delegateHash mismatch");
   });
@@ -818,7 +828,26 @@ describe("deriveMintMaterial", () => {
 // --- Hosted route contracts -------------------------------------------------
 
 describe("hosted route contracts", () => {
-  it("verifyAction posts to /sovereign/verify and normalizes report type", async () => {
+  it("verifyAction preserves a signed hosted report for offline verification", async () => {
+    const body = { type: "agentenvelope.sovereignVerificationReport", version: 1, valid: true };
+    const key = freshDomainSeed();
+    const signed = { ...body, attestation: signReceipt(key, body) };
+    for (const response of [signed, { statusCode: 200, body: JSON.stringify(signed) }]) {
+      await withMockFetch(response, async () => {
+        const report = await hostedVerifyAction("ae_test_key", { agentId: "demo-bot", actionIndex: 0, payload: {}, signature: "test" });
+        assert.deepEqual(report, signed);
+        assert.equal(verifyReceipt(report, seedAddress(key)).valid, true);
+      });
+    }
+  });
+
+  it("verifyAction reports a nested Lambda error even when the gateway returns HTTP 200", async () => {
+    await withMockFetch({ statusCode: 404, body: JSON.stringify({ error: "record not found" }) }, async () => {
+      await assert.rejects(hostedVerifyAction("ae_test_key", { recordId: "demo-record" }), /record not found/);
+    });
+  });
+
+  it("verifyAction posts to /sovereign/verify and normalizes unsigned report type", async () => {
     await withMockFetch(
       { type: "agentenvelope.sovereignVerificationReport", valid: true },
       async (calls) => {
@@ -928,7 +957,7 @@ describe("hosted route contracts", () => {
     const request = makeRequest(delegate);
 
     await withMockFetch(
-      { valid: true, receiptId: "receipt-demo" },
+      { valid: true, requestId: request.requestId, delegateId: delegate.delegateId },
       async (calls) => {
         const receipt = await mint("ae_test_key", delegate, request);
 
@@ -949,7 +978,7 @@ describe("hosted route contracts", () => {
     });
 
     await withMockFetch(
-      { valid: true, receiptId: "receipt-demo" },
+      { valid: true, requestId: request.requestId, delegateId: delegate.delegateId },
       async (calls) => {
         await mint("ae_test_key", delegate, request);
 
@@ -960,17 +989,47 @@ describe("hosted route contracts", () => {
     );
   });
 
-  it("registerDelegatedRecord posts to /sovereign/agents/register-delegated", async () => {
+  it("mint requires the receipt to confirm the same request and delegate", async () => {
     const delegate = makeDelegate();
     const request = makeRequest(delegate);
-    const { record } = makePublicRecordFixture({
-      agentId: request.agentId,
-      operation: request.operation,
-      resources: request.resources,
+    for (const receipt of [
+      { valid: true, requestId: "another-request", delegateId: delegate.delegateId },
+      { valid: true, requestId: request.requestId, delegateId: "another-delegate" },
+    ]) {
+      await withMockFetch(receipt, async () => {
+        assert.equal((await mint("ae_test_key", delegate, request)).valid, false);
+      });
+    }
+  });
+
+  it("registerDelegatedRecord posts to /sovereign/agents/register-delegated", async () => {
+    const domain = makeDomain();
+    const delegate = makeDelegate({ domainHash: domain.domainHash });
+    const now = Date.now();
+    const request = makeRequest(delegate, {
+      timeWindow: { notBefore: now, notAfter: now + 60_000 },
+    });
+    assert.equal(verifyMintRequest(request, delegate).valid, true);
+    const capability = mintActionCapability(freshMintMaterial(), delegate, request);
+    const record = delegatedRecord(domain, "demo-owner", capability.agentAddress, request);
+    assert.deepEqual(record.actionEnvelope.resources, request.resources);
+    assert.deepEqual(record.actionEnvelope.timeWindow, request.timeWindow);
+    assert.equal(record.actionEnvelope.limits.maxUses, request.maxUses);
+    assert.equal(record.actionEnvelope.decayPolicy.mode, "BOTH");
+    assert.ok(!JSON.stringify(record).includes(capability.actionSeedHex));
+    const payload = { operation: request.operation, resources: request.resources };
+    const proof = {
+      recordId: record.recordId,
+      payload,
+      signature: signWithCapability(capability, payload),
       actionIndex: request.actionIndex,
-      maxUses: request.maxUses,
-      notBefore: request.timeWindow.notBefore,
-      notAfter: request.timeWindow.notAfter,
+      expectedActionEnvelopeHash: record.actionEnvelopeHash,
+    };
+    const report = verifyRecord(record, proof);
+    assert.equal(report.valid, true, report.reason);
+    await withMockFetch(report, async (calls) => {
+      assert.equal((await hostedVerifyAction("ae_test_key", proof)).recordId, record.recordId);
+      assert.deepEqual(JSON.parse(calls[0].options.body), proof);
     });
 
     await withMockFetch(

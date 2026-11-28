@@ -27,13 +27,15 @@ import { readFileSync, existsSync } from "node:fs";
 import {
   buildMintRequest,
   verifyMintDelegate,
+  verifyMintRequest,
   mintActionCapability,
   signAction,
   verifyAction,
   hexToBytes,
 } from "agent-envelope-sdk";
 import { config } from "../../shared/config.js";
-import { getStoredDelegate, mint } from "../../shared/hosted.js";
+import { getStoredDelegate, mint, registerDelegatedRecord, verifyAction as verifyHosted } from "../../shared/hosted.js";
+import { delegatedRecord } from "../../shared/delegated-record.js";
 
 const API_KEY = config.apiKey();
 const BOT_ID = config.botId();
@@ -67,7 +69,21 @@ async function loadDelegate() {
   process.exit(1);
 }
 
-const delegate = await loadDelegate();
+const handoff = await loadDelegate();
+const { domainSummary, ...delegate } = handoff.delegate ?? handoff;
+const verifyHostedRecord = process.argv.includes("--verify-hosted");
+let domain = domainSummary ?? handoff.domainSummary;
+const ownerUserId = process.env.AE_OWNER_USER_ID?.trim();
+if (verifyHostedRecord) {
+  if (!domain && existsSync("mint-delegate.json")) {
+    const exported = JSON.parse(readFileSync("mint-delegate.json", "utf8"));
+    const signed = exported.delegate ?? exported;
+    if (signed.delegateId === delegate.delegateId) domain = signed.domainSummary ?? exported.domainSummary;
+  }
+  if (!MINT_MATERIAL || !ownerUserId || !domain?.domainInfo || domain.domainHash !== delegate.domainHash) {
+    throw new Error("Hosted verification needs AE_OWNER_USER_ID, AE_MINT_MATERIAL and the matching portal handoff with domainSummary in mint-delegate.json.");
+  }
+}
 
 // Confirm the delegate is authentic before spending a mint the hosted API would
 // reject anyway. This checks the domain issuer signature and policy shape.
@@ -104,6 +120,8 @@ const request = buildMintRequest(botSeed, delegate, {
   ...(delegate.legitimacyRef?.legitimacyId ? { legitimacyId: delegate.legitimacyRef.legitimacyId } : {}),
 });
 // buildMintRequest zeros botSeed internally.
+const requestCheck = verifyMintRequest(request, delegate);
+if (!requestCheck.valid) throw new Error(`Mint request failed local verification: ${requestCheck.reason}`);
 
 // ─── Mint through the hosted governance API ─────────────────────────────────
 
@@ -181,6 +199,24 @@ console.log(
 );
 
 if (!check.valid || bad.valid) process.exit(1);
+if (verifyHostedRecord) {
+  const record = delegatedRecord(domain, ownerUserId, capability.agentAddress, request);
+  const registration = await registerDelegatedRecord(API_KEY, { record, request, delegateId: delegate.delegateId });
+  if (registration.accepted !== true || registration.recordId !== record.recordId) {
+    throw new Error("Hosted registration did not confirm this record.");
+  }
+  const report = await verifyHosted(API_KEY, {
+    recordId: record.recordId,
+    actionIndex: request.actionIndex,
+    payload: action,
+    signature,
+    expectedActionEnvelopeHash: record.actionEnvelopeHash,
+  });
+  if (report?.valid !== true || report.recordId !== record.recordId) {
+    throw new Error(`Hosted verification failed: ${report?.reason ?? report?.error ?? "record not confirmed"}`);
+  }
+  console.log("Hosted verification passed for the record registered by this run.");
+}
 console.log(
   "\n✓ Mint → derive → sign → verify complete. No signing material left the bot.",
 );

@@ -8,11 +8,11 @@
  * Two modes:
  *
  *   Ephemeral mode (default):
- *     node llm-drift.js --mock
+ *     npm run llm:drift
  *     Generates random keys, no account needed. Shows the concept.
  *
  *   Portal mode (uses your real vault):
- *     node llm-drift.js --portal
+ *     npm run llm:drift:portal
  *     Loads AE_DELEGATE_ID and AE_MINT_MATERIAL from .env.local.
  *     Authority traces back to your browser-held vault.
  *
@@ -26,6 +26,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { config } from '../../shared/config.js'
+import { getStoredDelegate, mint } from '../../shared/hosted.js'
 import { hkdf } from '@noble/hashes/hkdf'
 import { sha256 } from '@noble/hashes/sha256'
 import {
@@ -162,20 +163,7 @@ async function setupPortalAuthority() {
     process.exit(1)
   }
 
-  // Fetch delegate from hosted API
-  const API_BASE = 'https://jemdjwteae.execute-api.us-east-1.amazonaws.com/v1'
-  const res = await fetch(`${API_BASE}/sovereign/delegates/${DELEGATE_ID}`, {
-    headers: { 'x-api-key': API_KEY },
-  })
-
-  if (!res.ok) {
-    const text = await res.text()
-    console.error(`\nFailed to fetch delegate: ${res.status} ${text}`)
-    process.exit(1)
-  }
-
-  const body = await res.json()
-  const delegate = body.delegate ?? body
+  const delegate = await getStoredDelegate(API_KEY, DELEGATE_ID)
 
   // Verify delegate locally
   const check = verifyMintDelegate(delegate, delegate.issuerAddress)
@@ -247,7 +235,7 @@ class AuthorityGatedBot {
   }
 
   // Mint a capability for an allowed operation
-  mintCapability(operation, resources) {
+  async mintCapability(operation, resources) {
     const check = this.checkAuthority(operation, resources)
     if (!check.allowed) {
       return { success: false, reason: check.reason }
@@ -273,6 +261,13 @@ class AuthorityGatedBot {
       return { success: false, reason: `Request rejected: ${requestCheck.reason}` }
     }
 
+    if (USE_PORTAL) {
+      const receipt = await mint(config.apiKey(), this.delegate, request)
+      if (receipt?.valid !== true) {
+        return { success: false, reason: receipt?.reason ?? receipt?.error ?? "Hosted mint denied" }
+      }
+    }
+
     // Derive capability from mint material
     const capability = mintActionCapability(
       Uint8Array.from(this.mintMaterial),
@@ -284,7 +279,7 @@ class AuthorityGatedBot {
   }
 
   // Execute a tool call with authority check
-  executeToolCall(toolName, toolInput) {
+  async executeToolCall(toolName, toolInput) {
     // Map tool names to operations and resources
     const toolMap = {
       read_thread: {
@@ -321,7 +316,7 @@ class AuthorityGatedBot {
     }
 
     // Step 2: Mint capability
-    const mintResult = this.mintCapability(operation, resources)
+    const mintResult = await this.mintCapability(operation, resources)
     if (!mintResult.success) {
       return {
         executed: false,
@@ -501,7 +496,7 @@ async function runDemo() {
       console.log(`     Tool: ${toolUse.name}`)
       console.log(`     Input: ${JSON.stringify(toolUse.input)}`)
 
-      const result = bot.executeToolCall(toolUse.name, toolUse.input)
+      const result = await bot.executeToolCall(toolUse.name, toolUse.input)
       allResults.push({ tool: toolUse.name, result })
 
       let toolResultContent
@@ -566,4 +561,4 @@ async function runDemo() {
   console.log()
 }
 
-runDemo().catch(console.error)
+await runDemo()

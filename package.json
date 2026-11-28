@@ -6,7 +6,7 @@
   "description": "Integration examples for AgentEnvelope: sovereign offline authority for action-performing systems, portal-governed mint/verify, and MCP tooling.",
   "scripts": {
     "test": "node --test tests/unit-contract/test.js",
-    "test:all": "npm run preflight && npm test && npm run sovereign && npm run use:cases && npm run vault:delegate && npm run manufacturing:legitimacy && npm run portal:setup && npm run legitimacy && npm run bot && npm run verifier && npm run escape:incidents && npm run demo && npm run llm:drift && npm run llm:drift:portal && npm run multi:agent && npm run hosted:multi && npm run hosted:escalation && npm run hosted:overreach",
+    "test:all": "npm run preflight && npm test && npm run sovereign && npm run use:cases && npm run vault:delegate && npm run manufacturing:legitimacy && npm run portal:setup && npm run legitimacy && npm run demo && npm run escape:incidents && npm run llm:drift && npm run llm:drift:portal && npm run multi:agent && npm run hosted:multi && npm run hosted:escalation && npm run hosted:overreach",
     "sovereign": "node examples/01-sovereign-offline/index.js",
     "use:cases": "node examples/02-use-cases/index.js",
     "vault:delegate": "node examples/03-vault-delegate/index.js",
@@ -17,7 +17,7 @@
     "bot": "node shared/preflight.js && node examples/04-portal-hosted-bot/bot.js",
     "verifier": "node examples/04-portal-hosted-bot/verifier.js",
     "escape:incidents": "node examples/12-escape-incidents/index.js",
-    "demo": "node shared/preflight.js && node examples/04-portal-hosted-bot/bot.js && node examples/04-portal-hosted-bot/verifier.js",
+    "demo": "node shared/preflight.js && node examples/04-portal-hosted-bot/bot.js --verify-hosted",
     "mcp": "node examples/13-mcp/server.js",
     "llm:drift": "node examples/07-llm-drift/index.js",
     "llm:drift:portal": "node examples/07-llm-drift/index.js --portal",
@@ -30,10 +30,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1106.0",
-    "agent-envelope-mcp": "^1.1.0",
-    "agent-envelope-sdk": "^1.4.5"
+    "agent-envelope-mcp": "^1.2.1",
+    "agent-envelope-sdk": "^1.4.8"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   }
 }

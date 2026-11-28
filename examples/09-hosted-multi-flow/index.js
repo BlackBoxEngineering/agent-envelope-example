@@ -36,8 +36,10 @@
  *                        used for public record construction when present
  */
 
+import { delegatedRecord } from '../../shared/delegated-record.js'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { config } from '../../shared/config.js'
+import { mint, readHostedJson } from '../../shared/hosted.js'
 import {
   seedAddress,
   verifyMintDelegate,
@@ -47,8 +49,6 @@ import {
   signAction,
   verifyAction,
   hexToBytes,
-  contentHash,
-  canonicalJSON,
 } from 'agent-envelope-sdk'
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -145,7 +145,6 @@ async function fetchDelegate(delegateId) {
     return {
       ...delegate,
       ...(localDelegate.domainSummary ? { domainSummary: localDelegate.domainSummary } : {}),
-      ...(localDelegate.avatarAddress ? { avatarAddress: localDelegate.avatarAddress } : {}),
     }
   }
 
@@ -173,22 +172,6 @@ async function loadDelegate() {
 function stripDelegateMetadata(delegate) {
   const { domainSummary, ...signedDelegate } = delegate
   return signedDelegate
-}
-
-async function hostedMint(delegate, request) {
-  const res = await fetch(`${API_BASE}/sovereign/mint`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': API_KEY,
-    },
-    body: JSON.stringify({ delegate, request }),
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`Mint failed: ${res.status} ${text}`)
-  }
-  return res.json()
 }
 
 async function hostedVerify({ recordId, agentId, actionIndex, payload, signature, expectedActionEnvelopeHash }) {
@@ -229,14 +212,6 @@ async function hostedRegisterDelegated(record, request, delegateId) {
   return body
 }
 
-async function readHostedJson(res) {
-  const body = await res.json()
-  if (body && typeof body === 'object' && typeof body.statusCode === 'number' && typeof body.body === 'string') {
-    return JSON.parse(body.body)
-  }
-  return body
-}
-
 // ─── Hosted bot ──────────────────────────────────────────────────────────────
 
 class HostedBot {
@@ -260,56 +235,6 @@ class HostedBot {
 
   canRegisterRecords() {
     return Boolean(this.domainSummary && this.ownerUserId)
-  }
-
-  buildActionEnvelope(agentId, operation, resources, actionIndex, timeWindow, maxUses) {
-    const domain = this.domainSummary
-    return {
-      type: 'agentenvelope.actionEnvelope',
-      version: 1,
-      agentId,
-      domain: {
-        domainId: domain.domainInfo.domainId,
-        domainHash: domain.domainHash,
-      },
-      actionIndex,
-      operation,
-      resources,
-      timeWindow,
-      decayPolicy: { mode: 'BOTH' },
-      limits: { maxUses, enforcement: 'external' },
-    }
-  }
-
-  buildPublicRecord(agentAddress, actionEnvelope) {
-    const domain = this.domainSummary
-    const canonicalEnvelope = canonicalJSON(actionEnvelope)
-    const actionEnvelopeHash = contentHash(canonicalEnvelope)
-    const recordId = `ae-action-${contentHash({
-      ownerUserId: this.ownerUserId,
-      agentAddress,
-      actionEnvelopeHash,
-    }).slice(2, 22)}`
-
-    return {
-      type: 'agentenvelope.publicActionRecord',
-      version: 1,
-      recordId,
-      ownerUserId: this.ownerUserId,
-      custodyMode: 'remote-mint-delegate',
-      verifierProfile: 'domain-action-envelope',
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      agentId: actionEnvelope.agentId,
-      agentAddress,
-      domain,
-      actionEnvelope,
-      canonicalActionEnvelope: canonicalEnvelope,
-      actionEnvelopeHash,
-      expiry: actionEnvelope.timeWindow.notAfter
-        ? new Date(actionEnvelope.timeWindow.notAfter).toISOString()
-        : null,
-    }
   }
 
   async execute(operation, resources, payload) {
@@ -353,7 +278,8 @@ class HostedBot {
     // 4. POST /sovereign/mint — hosted governance
     let receipt
     try {
-      receipt = await hostedMint(this.delegate, request)
+      receipt = await mint(API_KEY, this.delegate, request)
+      if (receipt?.valid !== true) throw new Error(receipt?.error ?? receipt?.reason ?? 'Hosted mint denied')
     } catch (err) {
       return {
         executed: false,
@@ -399,8 +325,7 @@ class HostedBot {
     let recordId = null
     let actionEnvelopeHash = null
     if (this.canRegisterRecords()) {
-      const actionEnvelope = this.buildActionEnvelope(agentId, operation, resources, actionIndex, timeWindow, 1)
-      const record = this.buildPublicRecord(capability.agentAddress, actionEnvelope)
+      const record = delegatedRecord(this.domainSummary, this.ownerUserId, capability.agentAddress, request)
       recordId = record.recordId
       actionEnvelopeHash = record.actionEnvelopeHash
       this.generatedRecords.push(record)
@@ -775,6 +700,9 @@ async function runDemo() {
     console.log('   │ metadata was not available to this local script.           │')
   }
   console.log('   └─────────────────────────────────────────────────────────────┘')
+  if (bot.recordRegistrations.some(entry => !entry.accepted) || verifications.some(entry => !entry.skipped && !entry.valid)) {
+    throw new Error('Hosted record registration or verification failed; see the results above.')
+  }
   console.log()
 }
 

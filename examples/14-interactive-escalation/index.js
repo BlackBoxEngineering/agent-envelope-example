@@ -7,12 +7,13 @@
  * external side effects.
  */
 
+import { delegatedRecord } from "../../shared/delegated-record.js";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { config } from "../../shared/config.js";
-import { getLegitimacyState, HOSTED_API_BASE } from "../../shared/hosted.js";
+import { getLegitimacyState, HOSTED_API_BASE, mint, readHostedJson } from "../../shared/hosted.js";
 import {
   buildMintRequest,
   canonicalJSON,
@@ -210,57 +211,6 @@ class HostedPromptBot {
     return { allowed: true };
   }
 
-  buildActionEnvelope(agentId, operation, resources, actionIndex, timeWindow) {
-    return {
-      type: "agentenvelope.actionEnvelope",
-      version: 1,
-      agentId,
-      domain: {
-        domainId: this.domainSummary.domainInfo.domainId,
-        domainHash: this.domainSummary.domainHash,
-      },
-      actionIndex,
-      operation,
-      resources,
-      timeWindow,
-      decayPolicy: { mode: "BOTH" },
-      limits: { maxUses: 1, enforcement: "external" },
-    };
-  }
-
-  buildPublicRecord(agentAddress, actionEnvelope) {
-    const canonicalActionEnvelope = canonicalJSON(actionEnvelope);
-    const actionEnvelopeHash = contentHash(canonicalActionEnvelope);
-    const recordId = `ae-action-${contentHash({
-      ownerUserId: this.ownerUserId,
-      agentAddress,
-      actionEnvelopeHash,
-    }).slice(2, 22)}`;
-
-    return {
-      type: "agentenvelope.publicActionRecord",
-      version: 1,
-      recordId,
-      ownerUserId: this.ownerUserId,
-      custodyMode: "remote-mint-delegate",
-      verifierProfile: "domain-action-envelope",
-      status: "active",
-      createdAt: new Date().toISOString(),
-      agentId: actionEnvelope.agentId,
-      agentAddress,
-      domain: this.domainSummary,
-      actionEnvelope,
-      canonicalActionEnvelope,
-      actionEnvelopeHash,
-      // Delegate legitimacy was already required and checked during hosted mint.
-      // Do not attach the delegate-scoped ref as record legitimacy; record refs
-      // must be scoped to this recordId.
-      expiry: actionEnvelope.timeWindow.notAfter
-        ? new Date(actionEnvelope.timeWindow.notAfter).toISOString()
-        : null,
-    };
-  }
-
   async execute(attempt) {
     const resources = attempt.resources(attempt.input);
     const role = this.checkRole(attempt.operation, resources);
@@ -303,7 +253,7 @@ class HostedPromptBot {
       });
     }
 
-    const receipt = await hostedMint(this.delegate, request);
+    const receipt = await mint(API_KEY, this.delegate, request);
     if (receipt.valid !== true) {
       return this.blocked(attempt, resources, {
         stage: "hosted.mint",
@@ -347,14 +297,7 @@ class HostedPromptBot {
       });
     }
 
-    const actionEnvelope = this.buildActionEnvelope(
-      agentId,
-      attempt.operation,
-      resources,
-      actionIndex,
-      timeWindow,
-    );
-    const record = this.buildPublicRecord(capability.agentAddress, actionEnvelope);
+    const record = delegatedRecord(this.domainSummary, this.ownerUserId, capability.agentAddress, request);
     let registration;
     try {
       registration = await hostedRegisterDelegated(record, request, this.delegate.delegateId);
@@ -976,21 +919,6 @@ async function hostedGet(path) {
   throw new Error(body?.error ?? body?.message ?? `GET ${path} failed with status ${response.status}`);
 }
 
-async function hostedMint(delegate, request) {
-  const response = await fetch(`${HOSTED_API_BASE}/sovereign/mint`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Api-Key": API_KEY },
-    body: JSON.stringify({ delegate, request }),
-  });
-  const body = await readHostedJson(response);
-  if (response.ok) return body;
-  return {
-    valid: false,
-    error: body?.error ?? body?.message ?? `mint failed with status ${response.status}`,
-    ...body,
-  };
-}
-
 async function hostedRegisterDelegated(record, request, delegateId) {
   const response = await fetch(`${HOSTED_API_BASE}/sovereign/agents/register-delegated`, {
     method: "POST",
@@ -1013,19 +941,6 @@ async function hostedVerify(inputBody) {
   const body = await readHostedJson(response);
   if (response.ok) return body;
   throw new Error(body?.error ?? body?.message ?? `verify failed with status ${response.status}`);
-}
-
-async function readHostedJson(response) {
-  const body = await response.json();
-  if (
-    body &&
-    typeof body === "object" &&
-    typeof body.statusCode === "number" &&
-    typeof body.body === "string"
-  ) {
-    return JSON.parse(body.body);
-  }
-  return body;
 }
 
 function stripDelegateMetadata(delegate) {

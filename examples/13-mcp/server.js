@@ -8,7 +8,7 @@
  *
  * Run:
  *   npm run mcp
- *   node mcp-server.js
+ *   node examples/13-mcp/server.js
  */
 
 import "../../shared/config.js";

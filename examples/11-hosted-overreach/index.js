@@ -14,6 +14,7 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import { config } from '../../shared/config.js'
+import { mint } from '../../shared/hosted.js'
 import {
   seedAddress,
   verifyMintDelegate,
@@ -187,7 +188,6 @@ async function fetchDelegate(delegateId) {
     return {
       ...delegate,
       ...(localDelegate.domainSummary ? { domainSummary: localDelegate.domainSummary } : {}),
-      ...(localDelegate.avatarAddress ? { avatarAddress: localDelegate.avatarAddress } : {}),
     }
   }
 
@@ -202,22 +202,6 @@ function loadLocalDelegate() {
 function stripDelegateMetadata(delegate) {
   const { domainSummary, ...signedDelegate } = delegate
   return signedDelegate
-}
-
-async function hostedMint(delegate, request) {
-  const res = await fetch(`${API_BASE}/sovereign/mint`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': API_KEY,
-    },
-    body: JSON.stringify({ delegate, request }),
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`Mint failed: ${res.status} ${text}`)
-  }
-  return res.json()
 }
 
 class HostedOverreachBot {
@@ -288,7 +272,8 @@ class HostedOverreachBot {
 
     let receipt
     try {
-      receipt = await hostedMint(this.delegate, request)
+      receipt = await mint(API_KEY, this.delegate, request)
+      if (receipt?.valid !== true) throw new Error(receipt?.error ?? receipt?.reason ?? 'Hosted mint denied')
     } catch (err) {
       return { executed: false, operation, resources, stage: 'hosted_mint', reason: err.message }
     }
