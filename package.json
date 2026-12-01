@@ -1,6 +1,6 @@
 {
   "name": "agent-envelope-example",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Integration examples for AgentEnvelope: sovereign offline authority for action-performing systems, portal-governed mint/verify, and MCP tooling.",
@@ -30,8 +30,8 @@
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1106.0",
-    "agent-envelope-mcp": "^1.2.1",
-    "agent-envelope-sdk": "^1.4.8"
+    "agent-envelope-mcp": "^1.2.2",
+    "agent-envelope-sdk": "^1.4.9"
   },
   "engines": {
     "node": ">=20"

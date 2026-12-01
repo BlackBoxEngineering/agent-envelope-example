@@ -76,7 +76,9 @@ Hosted examples require portal values in `.env.local`:
 | `AE_MINT_MATERIAL` | One-time mint material from delegate issue |
 | `AE_LEGITIMACY_ID` | Hosted legitimacy id attached to the active delegate |
 
-### Refreshing hosted examples for SDK 1.4.8
+### Refreshing older portal delegates
+
+Delegates already working with SDK 1.4.8 can also be used with 1.4.9. Refresh the handoff if the delegate has expired or uses the older identity derivation method.
 
 Reuse the existing `customer-support / support-ops` domain (kind `agent`). If hosted lookup returns `delegate not found` or the SDK rejects an old handoff with `delegateId is invalid`, issue a fresh delegate in **Agents**. The following two delegates cover the support and audit examples with the shared bot configuration.
 
